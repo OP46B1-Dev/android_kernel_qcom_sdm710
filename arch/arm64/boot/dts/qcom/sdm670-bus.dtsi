@@ -3,8 +3,21 @@
  * Copyright (c) 2017-2018, The Linux Foundation. All rights reserved.
  */
 #include <dt-bindings/msm/msm-bus-ids.h>
-#include <dt-bindings/soc/qcom,tcs-mbox.h>
-#include <dt-bindings/clock/qcom,gcc-sdm845.h>
+#include <dt-bindings/clock/qcom,gcc-sdm670.h>
+
+&apps_rsc {
+	msm_bus_apps_rsc {
+		compatible = "qcom,msm-bus-rsc";
+		qcom,msm-bus-id = <MSM_BUS_RSC_APPS>;
+	};
+};
+
+&disp_rsc {
+	msm_bus_disp_rsc {
+		compatible = "qcom,msm-bus-rsc";
+		qcom,msm-bus-id = <MSM_BUS_RSC_DISP>;
+	};
+};
 
 &soc {
 	ad_hoc_bus: ad-hoc-bus {
@@ -26,9 +39,6 @@
 			"gladiator_noc-base", "mc_virt-base", "mem_noc-base",
 			"mmss_noc-base", "system_noc-base", "ipa_virt-base",
 			"camnoc_virt-base";
-
-		mbox-names = "apps_rsc", "disp_rsc";
-		mboxes = <&apps_rsc 0 &disp_rsc 0>;
 
 	/*RSCs*/
 		rsc_apps: rsc-apps {
@@ -1302,7 +1312,7 @@
 		};
 
 		slv_qhs_emmc_cfg:slv-qhs-emmc-cfg {
-			cell-id = <MSM_BUS_SLAVE_EMMC_CFG>;
+			cell-id = <782>;
 			label = "slv-qhs-emmc-cfg";
 			qcom,buswidth = <4>;
 			qcom,agg-ports = <1>;
