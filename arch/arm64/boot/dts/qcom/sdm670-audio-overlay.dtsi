@@ -214,7 +214,7 @@
 		status = "okay";
 		compatible = "qcom,msm-sdw-codec";
 		reg = <0x62ec1000 0x0>;
-		interrupts = <0 88 0>;
+		interrupts = <GIC_SPI 88 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "swr_master_irq";
 		qcom,cdc-sdw-gpios = <&cdc_sdw_gpios>;
 
@@ -280,7 +280,7 @@
 		pinctrl-1 = <&tasha_mclk_default>;
 		qcom,audio-ref-clk-gpio = <&pm660_gpios 3 0>;
 		clock-names = "osr_clk";
-		clocks = <&pm660_div_clk>;
+		clocks = <&pm660_div_clk 1>;
 		qcom,node_has_rpm_clock;
 		#clock-cells = <1>;
 	};
@@ -313,6 +313,10 @@
 
 	wdsp_glink: qcom,wcd-dsp-glink {
 		compatible = "qcom,wcd-dsp-glink";
+		qcom,wdsp-channels = "g_glink_ctrl",
+				     "g_glink_persistent_data_nild",
+				     "g_glink_persistent_data_ild",
+				     "g_glink_audio_data";
 	};
 
 	aqt_rst_gpio: aqt_cdc_pinctrl {
