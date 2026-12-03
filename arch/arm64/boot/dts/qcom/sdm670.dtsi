@@ -1068,6 +1068,8 @@
 		compatible = "qcom,gcc-sdm670", "syscon";
 		reg = <0x100000 0x1f0000>;
 		reg-names = "cc_base";
+		clocks = <&clock_rpmh RPMH_CXO_CLK>;
+		clock-names = "xo";
 		vdd_cx-supply = <&pm660l_s3_level>;
 		vdd_cx_ao-supply = <&pm660l_s3_level_ao>;
 		#clock-cells = <1>;

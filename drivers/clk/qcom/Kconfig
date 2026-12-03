@@ -244,6 +244,13 @@ config MSM_CAMCC_SDM845
 	  Support for the camera clock and reset controller on Qualcomm
 	  SDM670, SDM710 and SDM845 devices.
 
+config SDM_GCC_670
+	tristate "SDM670 and SDM710 Global Clock Controller"
+	depends on COMMON_CLK_QCOM
+	help
+	  Provide clocks and resets for the SDM670 and SDM710 peripherals,
+	  including UFS, SD/eMMC, USB and the QUP serial engines.
+
 config SDM_GCC_845
 	tristate "SDM845 Global Clock Controller"
 	select QCOM_GDSC
