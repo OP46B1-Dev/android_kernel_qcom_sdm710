@@ -56,6 +56,8 @@
 			compatible = "qcom,spmi-temp-alarm";
 			reg = <0x2400 0x100>;
 			interrupts = <0x0 0x24 0x0 IRQ_TYPE_EDGE_RISING>;
+			io-channels = <&pm660_vadc ADC_DIE_TEMP>;
+			io-channel-names = "thermal";
 			#thermal-sensor-cells = <0>;
 			qcom,temperature-threshold-set = <1>;
 		};
@@ -89,11 +91,8 @@
 		};
 
 		pm660_coincell: qcom,coincell@2800 {
-			compatible = "qcom,pm8941-coincell";
+			compatible = "qcom,qpnp-coincell";
 			reg = <0x2800 0x100>;
-			/* Safe default; board battery policy may override these values. */
-			qcom,rset-ohms = <2100>;
-			qcom,vset-millivolts = <3000>;
 		};
 
 		pm660_rtc: qcom,pm660_rtc {
@@ -376,6 +375,8 @@
 			vph_pwr {
 				reg = <ADC_VPH_PWR>;
 				qcom,kernel-client;
+				qcom,scale-type = <0>;
+				qcom,prescaling = <3>;
 			};
 
 			msm_therm {

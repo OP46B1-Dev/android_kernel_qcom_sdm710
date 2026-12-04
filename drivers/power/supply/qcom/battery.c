@@ -1400,14 +1400,17 @@ static int pl_disable_vote_callback(struct votable *votable,
 	chip->fcc_stepper_enable = pval.intval;
 	pr_debug("FCC Stepper %s\n", pval.intval ? "enabled" : "disabled");
 
-	rc = power_supply_get_property(chip->main_psy,
-			POWER_SUPPLY_PROP_MAIN_FCC_MAX, &pval);
-	if (rc < 0) {
-		pl_dbg(chip, PR_PARALLEL,
-			"Couldn't read primary charger FCC upper limit, rc=%d\n",
-			rc);
-	} else if (pval.intval > 0) {
-		chip->main_fcc_max = pval.intval;
+	if (chip->chg_param->smb_version != PMI8998_SUBTYPE &&
+	    chip->chg_param->smb_version != PM660_SUBTYPE) {
+		rc = power_supply_get_property(chip->main_psy,
+				POWER_SUPPLY_PROP_MAIN_FCC_MAX, &pval);
+		if (rc < 0) {
+			pl_dbg(chip, PR_PARALLEL,
+				"Couldn't read primary charger FCC upper limit, rc=%d\n",
+				rc);
+		} else if (pval.intval > 0) {
+			chip->main_fcc_max = pval.intval;
+		}
 	}
 
 	if (chip->fcc_stepper_enable) {
