@@ -33,8 +33,6 @@
 #define CX_GMU_CBCR_WAKE_MASK		0xF
 #define CX_GMU_CBCR_WAKE_SHIFT		8
 
-#define F(f, s, h, m, n) { (f), (s), (2 * (h) - 1), (m), (n) }
-
 static int vdd_gx_corner[] = {
 	0,					/* VDD_GX_NONE */
 	RPMH_REGULATOR_LEVEL_MIN_SVS,		/* VDD_GX_MIN */
@@ -582,22 +580,6 @@ static const struct qcom_cc_desc gpu_cc_gfx_sdm845_desc = {
 	.num_clks = ARRAY_SIZE(gpu_cc_gfx_sdm845_clocks),
 };
 
-static const struct of_device_id gpu_cc_sdm845_match_table[] = {
-	{ .compatible = "qcom,gpucc-sdm845" },
-	{ .compatible = "qcom,gpucc-sdm845-v2" },
-	{ .compatible = "qcom,gpucc-sdm670" },
-	{ }
-};
-MODULE_DEVICE_TABLE(of, gpu_cc_sdm845_match_table);
-
-static const struct of_device_id gpu_cc_gfx_sdm845_match_table[] = {
-	{ .compatible = "qcom,gfxcc-sdm845" },
-	{ .compatible = "qcom,gfxcc-sdm845-v2" },
-	{ .compatible = "qcom,gfxcc-sdm670" },
-	{},
-};
-MODULE_DEVICE_TABLE(of, gpu_cc_gfx_sdm845_match_table);
-
 static void gpu_cc_sdm845_fixup_sdm845v2(struct regmap *regmap)
 {
 	gpu_cc_sdm845_clocks[GPU_CC_PLL1] = &gpu_cc_pll1.clkr;
@@ -654,43 +636,29 @@ static void gpu_cc_gfx_sdm845_fixup_sdm670(void)
 		780000000;
 }
 
-static int gpu_cc_gfx_sdm845_fixup(struct platform_device *pdev)
-{
-	const char *compat = NULL;
-	int compatlen = 0;
+static const struct of_device_id gpu_cc_sdm845_match_table[] = {
+	{ .compatible = "qcom,gpucc-sdm845" },
+	{ .compatible = "qcom,gpucc-sdm845-v2",
+	  .data = gpu_cc_sdm845_fixup_sdm845v2 },
+	{ .compatible = "qcom,gpucc-sdm670",
+	  .data = gpu_cc_sdm845_fixup_sdm670 },
+	{ }
+};
+MODULE_DEVICE_TABLE(of, gpu_cc_sdm845_match_table);
 
-	compat = of_get_property(pdev->dev.of_node, "compatible", &compatlen);
-	if (!compat || (compatlen <= 0))
-		return -EINVAL;
-
-	if (!strcmp(compat, "qcom,gfxcc-sdm845-v2"))
-		gpu_cc_gfx_sdm845_fixup_sdm845v2();
-	else if (!strcmp(compat, "qcom,gfxcc-sdm670"))
-		gpu_cc_gfx_sdm845_fixup_sdm670();
-
-	return 0;
-}
-
-static int gpu_cc_sdm845_fixup(struct platform_device *pdev,
-					struct regmap *regmap)
-{
-	const char *compat = NULL;
-	int compatlen = 0;
-
-	compat = of_get_property(pdev->dev.of_node, "compatible", &compatlen);
-	if (!compat || (compatlen <= 0))
-		return -EINVAL;
-
-	if (!strcmp(compat, "qcom,gpucc-sdm845-v2"))
-		gpu_cc_sdm845_fixup_sdm845v2(regmap);
-	else if (!strcmp(compat, "qcom,gpucc-sdm670"))
-		gpu_cc_sdm845_fixup_sdm670(regmap);
-
-	return 0;
-}
+static const struct of_device_id gpu_cc_gfx_sdm845_match_table[] = {
+	{ .compatible = "qcom,gfxcc-sdm845" },
+	{ .compatible = "qcom,gfxcc-sdm845-v2",
+	  .data = gpu_cc_gfx_sdm845_fixup_sdm845v2 },
+	{ .compatible = "qcom,gfxcc-sdm670",
+	  .data = gpu_cc_gfx_sdm845_fixup_sdm670 },
+	{},
+};
+MODULE_DEVICE_TABLE(of, gpu_cc_gfx_sdm845_match_table);
 
 static int gpu_cc_gfx_sdm845_probe(struct platform_device *pdev)
 {
+	void (*fixup)(void);
 	struct regmap *regmap;
 	struct resource *res;
 	void __iomem *base;
@@ -703,9 +671,9 @@ static int gpu_cc_gfx_sdm845_probe(struct platform_device *pdev)
 	}
 
 	base = devm_ioremap(&pdev->dev, res->start, resource_size(res));
-	if (IS_ERR(base)) {
+	if (!base) {
 		dev_err(&pdev->dev, "Failed to ioremap the GFX CC base\n");
-		return PTR_ERR(base);
+		return -ENOMEM;
 	}
 
 	/* Register clock fixed factor for CRC divide. */
@@ -733,11 +701,9 @@ static int gpu_cc_gfx_sdm845_probe(struct platform_device *pdev)
 	/* Avoid turning on the rail during clock registration */
 	vdd_gfx.skip_handoff = true;
 
-	ret = gpu_cc_gfx_sdm845_fixup(pdev);
-	if (ret) {
-		dev_err(&pdev->dev, "Failed to do GFX clock fixup\n");
-		return ret;
-	}
+	fixup = of_device_get_match_data(&pdev->dev);
+	if (fixup)
+		fixup();
 
 	clk_fabia_pll_configure(&gpu_cc_pll0, regmap, &gpu_cc_pll0_config);
 
@@ -760,20 +726,9 @@ static struct platform_driver gpu_cc_gfx_sdm845_driver = {
 	},
 };
 
-static int __init gpu_cc_gfx_sdm845_init(void)
-{
-	return platform_driver_register(&gpu_cc_gfx_sdm845_driver);
-}
-subsys_initcall(gpu_cc_gfx_sdm845_init);
-
-static void __exit gpu_cc_gfx_sdm845_exit(void)
-{
-	platform_driver_unregister(&gpu_cc_gfx_sdm845_driver);
-}
-module_exit(gpu_cc_gfx_sdm845_exit);
-
 static int gpu_cc_sdm845_probe(struct platform_device *pdev)
 {
+	void (*fixup)(struct regmap *);
 	struct regmap *regmap;
 	int ret = 0;
 	unsigned int value, mask;
@@ -800,11 +755,9 @@ static int gpu_cc_sdm845_probe(struct platform_device *pdev)
 		return PTR_ERR(vdd_mx.regulator[0]);
 	}
 
-	ret = gpu_cc_sdm845_fixup(pdev, regmap);
-	if (ret) {
-		dev_err(&pdev->dev, "Failed to do GPU CC clock fixup\n");
-		return ret;
-	}
+	fixup = of_device_get_match_data(&pdev->dev);
+	if (fixup)
+		fixup(regmap);
 
 	ret = qcom_cc_really_probe(pdev, &gpu_cc_sdm845_desc, regmap);
 	if (ret) {
@@ -831,15 +784,20 @@ static struct platform_driver gpu_cc_sdm845_driver = {
 	},
 };
 
+static struct platform_driver * const gpu_cc_drivers[] = {
+	&gpu_cc_sdm845_driver,
+	&gpu_cc_gfx_sdm845_driver,
+};
+
 static int __init gpu_cc_sdm845_init(void)
 {
-	return platform_driver_register(&gpu_cc_sdm845_driver);
+	return platform_register_drivers(gpu_cc_drivers, ARRAY_SIZE(gpu_cc_drivers));
 }
 subsys_initcall(gpu_cc_sdm845_init);
 
 static void __exit gpu_cc_sdm845_exit(void)
 {
-	platform_driver_unregister(&gpu_cc_sdm845_driver);
+	platform_unregister_drivers(gpu_cc_drivers, ARRAY_SIZE(gpu_cc_drivers));
 }
 module_exit(gpu_cc_sdm845_exit);
 

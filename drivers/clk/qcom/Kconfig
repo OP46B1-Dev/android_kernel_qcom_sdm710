@@ -244,6 +244,14 @@ config MSM_CAMCC_SDM845
 	  Support for the camera clock and reset controller on Qualcomm
 	  SDM670, SDM710 and SDM845 devices.
 
+config MSM_CLK_CPU_OSM_SDM670
+	bool "SDM670 and SDM710 CPU and L3 Operating State Manager"
+	depends on ARM64 && CPU_FREQ && COMMON_CLK_QCOM && REGULATOR
+	select PM_OPP
+	help
+	  Support CPU frequency scaling and L3 frequency votes using the
+	  firmware-programmed OSM tables on Qualcomm SDM670 and SDM710.
+
 config SDM_GCC_670
 	tristate "SDM670 and SDM710 Global Clock Controller"
 	depends on COMMON_CLK_QCOM
@@ -260,8 +268,38 @@ config SDM_GCC_845
 	  Say Y if you want to use peripheral devices such as UART, SPI,
 	  i2C, USB, UFS, SDDC, PCIe, etc.
 
+config SDM_DISPCC_670
+	tristate "SDM670 and SDM710 Display Clock Controller"
+	depends on COMMON_CLK_QCOM
+	help
+	  Support the display clocks and reset on SDM670 and SDM710.
+
+config MSM_GPUCC_SDM845
+	tristate "SDM670 and SDM845 GPU Clock Controllers"
+	depends on COMMON_CLK_QCOM
+	help
+	  Support the GPU and GFX clock controllers on SDM670, SDM710
+	  and SDM845.
+
+config SDM_DEBUGCC_670
+	bool "SDM670 and SDM710 Debug Clock Controller"
+	depends on COMMON_CLK_QCOM=y && QCOM_BUS_SCALING
+	help
+	  Support clock frequency measurement on SDM670 and SDM710.
+
+config SDM_VIDEOCC
+	tristate
+
+config SDM_VIDEOCC_670
+	tristate "SDM670 and SDM710 Video Clock Controller"
+	depends on COMMON_CLK_QCOM
+	select SDM_VIDEOCC
+	help
+	  Support the Venus video clocks on SDM670 and SDM710.
+
 config SDM_VIDEOCC_845
 	tristate "SDM845 Video Clock Controller"
+	select SDM_VIDEOCC
 	depends on COMMON_CLK_QCOM
 	select SDM_GCC_845
 	select QCOM_GDSC

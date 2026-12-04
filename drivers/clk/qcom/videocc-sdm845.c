@@ -5,6 +5,7 @@
 
 #include <linux/clk-provider.h>
 #include <linux/module.h>
+#include <linux/of_device.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
 
@@ -17,6 +18,9 @@
 #include "clk-regmap.h"
 #include "clk-pll.h"
 #include "gdsc.h"
+#include "vdd-level-sdm845.h"
+
+static DEFINE_VDD_REGULATORS(vdd_cx, VDD_CX_NUM, 1, vdd_corner);
 
 enum {
 	P_BI_TCXO,
@@ -82,6 +86,65 @@ static struct clk_rcg2 video_cc_venus_clk_src = {
 		.num_parents = 5,
 		.flags = CLK_SET_RATE_PARENT,
 		.ops = &clk_rcg2_shared_ops,
+	},
+};
+
+static struct pll_vco fabia_vco[] = {
+	{ 249600000, 2000000000, 0 },
+	{ 125000000, 1000000000, 1 },
+};
+
+static struct clk_alpha_pll video_pll0_sdm670 = {
+	.offset = 0x42c,
+	.vco_table = fabia_vco,
+	.num_vco = ARRAY_SIZE(fabia_vco),
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
+	.clkr = {
+		.hw.init = &(struct clk_init_data){
+			.name = "video_pll0",
+			.parent_names = (const char *[]){ "bi_tcxo" },
+			.num_parents = 1,
+			.ops = &clk_alpha_pll_fabia_ops,
+			VDD_CX_FMAX_MAP4(
+				MIN, 615000000,
+				LOW, 1066000000,
+				LOW_L1, 1600000000,
+				NOMINAL, 2000000000),
+		},
+	},
+};
+
+static const struct freq_tbl ftbl_video_cc_venus_clk_src_sdm670[] = {
+	F(100000000, P_VIDEO_PLL0_OUT_MAIN, 4, 0, 0),
+	F(200000000, P_VIDEO_PLL0_OUT_MAIN, 2, 0, 0),
+	F(330000000, P_VIDEO_PLL0_OUT_MAIN, 2, 0, 0),
+	F(364700000, P_VIDEO_PLL0_OUT_MAIN, 2, 0, 0),
+	F(404000000, P_VIDEO_PLL0_OUT_MAIN, 1, 0, 0),
+	F(444000000, P_VIDEO_PLL0_OUT_MAIN, 1, 0, 0),
+	F(533000000, P_VIDEO_PLL0_OUT_MAIN, 1, 0, 0),
+	{ }
+};
+
+static struct clk_rcg2 video_cc_venus_clk_src_sdm670 = {
+	.cmd_rcgr = 0x7f0,
+	.mnd_width = 0,
+	.hid_width = 5,
+	.parent_map = video_cc_parent_map_0,
+	.freq_tbl = ftbl_video_cc_venus_clk_src_sdm670,
+	.enable_safe_config = true,
+	.clkr.hw.init = &(struct clk_init_data){
+		.name = "video_cc_venus_clk_src",
+		.parent_names = video_cc_parent_names_0,
+		.num_parents = 5,
+		.flags = CLK_SET_RATE_PARENT,
+		.ops = &clk_rcg2_ops,
+		VDD_CX_FMAX_MAP6(
+			MIN, 100000000,
+			LOWER, 200000000,
+			LOW, 330000000,
+			LOW_L1, 404000000,
+			NOMINAL, 444000000,
+			HIGH, 533000000),
 	},
 };
 
@@ -314,23 +377,43 @@ static const struct qcom_cc_desc video_cc_sdm845_desc = {
 	.num_gdscs = ARRAY_SIZE(video_cc_sdm845_gdscs),
 };
 
+static const struct qcom_cc_desc video_cc_sdm670_desc = {
+	.config = &video_cc_sdm845_regmap_config,
+	.clks = video_cc_sdm845_clocks,
+	.num_clks = ARRAY_SIZE(video_cc_sdm845_clocks),
+};
+
 static const struct of_device_id video_cc_sdm845_match_table[] = {
-	{ .compatible = "qcom,sdm845-videocc" },
+	{ .compatible = "qcom,sdm845-videocc", .data = &video_cc_sdm845_desc },
+	{ .compatible = "qcom,video_cc-sdm670", .data = &video_cc_sdm670_desc },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, video_cc_sdm845_match_table);
 
 static int video_cc_sdm845_probe(struct platform_device *pdev)
 {
+	const struct qcom_cc_desc *desc = of_device_get_match_data(&pdev->dev);
+	struct clk_alpha_pll *pll = &video_pll0;
 	struct regmap *regmap;
 
-	regmap = qcom_cc_map(pdev, &video_cc_sdm845_desc);
+	regmap = qcom_cc_map(pdev, desc);
 	if (IS_ERR(regmap))
 		return PTR_ERR(regmap);
 
-	clk_fabia_pll_configure(&video_pll0, regmap, &video_pll0_config);
+	if (desc == &video_cc_sdm670_desc) {
+		vdd_cx.regulator[0] = devm_regulator_get(&pdev->dev, "vdd_cx");
+		if (IS_ERR(vdd_cx.regulator[0]))
+			return PTR_ERR(vdd_cx.regulator[0]);
 
-	return qcom_cc_really_probe(pdev, &video_cc_sdm845_desc, regmap);
+		pll = &video_pll0_sdm670;
+		video_cc_sdm845_clocks[VIDEO_PLL0] = &pll->clkr;
+		video_cc_sdm845_clocks[VIDEO_CC_VENUS_CLK_SRC] =
+			&video_cc_venus_clk_src_sdm670.clkr;
+	}
+
+	clk_fabia_pll_configure(pll, regmap, &video_pll0_config);
+
+	return qcom_cc_really_probe(pdev, desc, regmap);
 }
 
 static struct platform_driver video_cc_sdm845_driver = {
